@@ -1,109 +1,225 @@
-import javax.sound.sampled.*;
-import java.io.File;
-
+/**
+ * SEG2105 Assignment 3- Task 1
+ */
 public class MusicPlayerTask1 {
-
-    //lock so both threads can coordinate which note to play
-    private final Object lock = new Object();
-
-    //turn variable controls which note in the sequence should play next
-    //thread 1 plays turns: 0,2,4,6,7
-    //thread 2 plays turns: 1,3,5,7
-    private int turn = 0;
-
-    FilePlayer player = new FilePlayer();
-
-    /**
-     * Helper method that plays a sound and forces the other thread to wait until the sound finishes
-     */
-    private void playBlocking(String note) {
+    
+    //file path to sounds folder
+    private static final String SOUNDS_PATH = "sounds/";
+    
+    //filePlayer object to play audio files
+    private static FilePlayer player = new FilePlayer();
+    
+    //lock object so that threads will synchronize
+    private static final Object lock = new Object();
+    
+    //a boolean flag to track whose turn it is (true = thread 1's turn, false = thread 2's turn)
+    private static boolean thread1Turn = true;
+    
+    //boolean flagg to signal when it's time to play the final note together
+    private static boolean playFinalNote = false;
+    
+    //a counter to check both threads are ready before playing final note
+    private static int threadsReady = 0;
+    
+    public static void main(String[] args) {
+        System.out.println("Thread 1 plays: do, mi, sol, si, do-octave");
+        System.out.println("Thread 2 plays: re, fa, la, do-octave");
+        
+        
+        //creating thread 1
+        Thread thread1 = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    
+                    synchronized(lock) {
+                        
+                        while (!thread1Turn) {
+                            lock.wait();
+                        }
+                        System.out.println("Thread 1: Playing do");
+                        player.play(SOUNDS_PATH + "do.wav");
+                        //time delay before each note
+                        Thread.sleep(500); 
+                        
+                        //switching turn to Thread 2
+                        thread1Turn = false;
+                        lock.notify(); 
+                    }
+                    
+                    
+                    synchronized(lock) {
+                        
+                        while (!thread1Turn) {
+                            lock.wait();
+                        }
+                        System.out.println("Thread 1: Playing mi");
+                        player.play(SOUNDS_PATH + "mi.wav");
+                        Thread.sleep(500);
+                        
+                        
+                        thread1Turn = false;
+                        lock.notify();
+                    }
+                    
+                    
+                    synchronized(lock) {
+                        while (!thread1Turn) {
+                            lock.wait();
+                        }
+                        System.out.println("Thread 1: Playing sol");
+                        player.play(SOUNDS_PATH + "sol.wav");
+                        Thread.sleep(500);
+                        
+                       
+                        thread1Turn = false;
+                        lock.notify();
+                    }
+                    
+                    
+                    synchronized(lock) {
+                        while (!thread1Turn) {
+                            lock.wait();
+                        }
+                        System.out.println("Thread 1: Playing si");
+                        player.play(SOUNDS_PATH + "si.wav");
+                        Thread.sleep(500);
+                        
+                      
+                        thread1Turn = false;
+                          //changing boolean flag the final note
+                        playFinalNote = true; 
+                        // 
+                        lock.notifyAll(); 
+                    }
+                    
+                    
+                    synchronized(lock) {
+                        
+                        while (!playFinalNote || !thread1Turn) {
+                            lock.wait();
+                        }
+                        
+                       
+                        threadsReady++;
+                        lock.notifyAll();
+                        
+                        
+                        while (threadsReady < 2) {
+                            lock.wait();
+                        }
+                    }
+                    
+                    //both threads play at same time
+                    System.out.println("Thread 1: Playing do-octave (same time)");
+                    player.play(SOUNDS_PATH + "do-octave.wav");
+                    Thread.sleep(500); 
+                    
+                } catch (InterruptedException e) {
+                    System.err.println("Thread 1 was interrupted!");
+                    e.printStackTrace();
+                }
+            }
+        });
+        
+        //creating thread 2
+        Thread thread2 = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                
+                    synchronized(lock) {
+                        
+                        while (thread1Turn) {
+                            lock.wait();
+                        }
+                        System.out.println("Thread 2: Playing re");
+                        player.play(SOUNDS_PATH + "re.wav");
+                        Thread.sleep(500);
+                        
+                        
+                        thread1Turn = true;
+                        lock.notify();
+                    }
+                    
+                    //
+                    synchronized(lock) {
+                        while (thread1Turn) {
+                            lock.wait();
+                        }
+                        System.out.println("Thread 2: Playing fa");
+                        player.play(SOUNDS_PATH + "fa.wav");
+                        Thread.sleep(500);
+                        
+                        
+                        thread1Turn = true;
+                        lock.notify();
+                    }
+                    
+                    
+                    synchronized(lock) {
+                        while (thread1Turn) {
+                            lock.wait();
+                        }
+                        System.out.println("Thread 2: Playing la");
+                        player.play(SOUNDS_PATH + "la.wav");
+                        Thread.sleep(500);
+                        
+                        
+                        thread1Turn = true;
+                        lock.notify();
+                    }
+                    
+                   
+                    synchronized(lock) {
+                        
+                        while (!playFinalNote) {
+                            lock.wait();
+                        }
+                        
+                        thread1Turn = true;
+                        lock.notifyAll();
+                        
+                       
+                        while (threadsReady < 1) {
+                            lock.wait();
+                        }
+                        
+                        
+                        threadsReady++;
+                        lock.notifyAll();
+                        
+                        
+                        while (threadsReady < 2) {
+                            lock.wait();
+                        }
+                    }
+                    
+                    
+                    System.out.println("Thread 2: Playing do-octave (same time)");
+                    player.play(SOUNDS_PATH + "do-octave.wav");
+                    Thread.sleep(1000);
+                    
+                } catch (InterruptedException e) {
+                    System.err.println("Thread 2 was interrupted!");
+                    e.printStackTrace();
+                }
+            }
+        });
+        
+        //starting both threads
+        thread1.start();
+        thread2.start();
+        
+        //wait for both threads to complete before leaving
         try {
-            File f = new File("sounds/" + note + ".wav");
+            thread1.join(); 
+            thread2.join(); 
 
-            //opening audio
-            AudioInputStream ais = AudioSystem.getAudioInputStream(f);
-            Clip clip = AudioSystem.getClip();
-            clip.open(ais);
+        } catch (InterruptedException e) {
+            System.err.println("Main thread was interrupted!");
 
-            long duration = clip.getMicrosecondLength() / 1000;  
-
-            //playing the sound normally using FilePlayer
-            player.play("sounds/" + note + ".wav");
-
-            //waiting for the sound to finish
-            Thread.sleep(duration);
-
-        } catch (Exception e) {
             e.printStackTrace();
         }
-    }
-
-    /**
-     * Thread 1 plays: do, mi, sol, si, do-octave
-     * in slots 0,2,4,6,7
-     */
-    class Thread1 extends Thread {
-        @Override
-        public void run() {
-            playIfTurn(0, "do");
-            playIfTurn(2, "mi");
-            playIfTurn(4, "sol");
-            playIfTurn(6, "si");
-            //final note played simultaneously
-            playSimultaneous(7, "do-octave");   //
-        }
-    }
-
-    /**
-     * Thread 2 plays: re, fa, la, do-octave
-     * in slots 1,3,5,7
-     */
-    class Thread2 extends Thread {
-        @Override
-        public void run() {
-            playIfTurn(1, "re");
-            playIfTurn(3, "fa");
-            playIfTurn(5, "la");
-            //final note played simultaneously
-            playSimultaneous(7, "do-octave");   
-        }
-    }
-
-   
-
-    private void playIfTurn(int required, String note) {
-        synchronized (lock) {
-            while (turn != required) {
-                try { lock.wait(); } catch (InterruptedException ignored) {}
-            }
-
-            playBlocking(note);
-
-            turn++;         
-            lock.notifyAll(); 
-        }
-    }
-
-   
-    private void playSimultaneous(int required, String note) {
-        synchronized (lock) {
-            while (turn != required) {
-                try { lock.wait(); } catch (InterruptedException ignored) {}
-            }
-
-            playBlocking(note);
-
-            turn++;         
-            lock.notifyAll();
-        }
-    }
-
-    public static void main(String[] args) {
-        MusicPlayerTask1 mp = new MusicPlayerTask1();
-        Thread t1 = mp.new Thread1();
-        Thread t2 = mp.new Thread2();
-
-        t1.start();
-        t2.start();
     }
 }

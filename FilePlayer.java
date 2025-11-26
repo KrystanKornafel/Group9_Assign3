@@ -7,7 +7,7 @@ import javax.sound.sampled.Clip;
 /**
  * Classs that will play music files at given paths
  * 
- * @author Jesus Molina
+ * @author Ahmed Eldesouki, Krystan Kornafel, Owen Hailey
  *
  */
 public class FilePlayer {
